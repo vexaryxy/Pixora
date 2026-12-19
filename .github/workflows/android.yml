@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       build_type:
-        description: 'APK build type'
+        description: 'Tipo de APK'
         required: true
-        default: 'release'
+        default: release
         type: choice
         options:
           - release
@@ -45,33 +45,21 @@ jobs:
             "platforms;android-34" \
             "build-tools;34.0.0"
 
-      - name: Install Flutter dependencies
+      - name: Install dependencies
         run: flutter pub get
 
-      - name: Configure Firebase
-        env:
-          FIREBASE_CONFIG: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+      - name: Check project
         run: |
-          if [ -z "$FIREBASE_CONFIG" ]; then
-            echo "ERROR: Missing FIREBASE_GOOGLE_SERVICES_JSON secret."
-            echo "Add the Firebase google-services.json content to GitHub Secrets."
+          flutter doctor -v
+          test -d android || {
+            echo "ERROR: Android project folder not found."
             exit 1
-          fi
-
-          mkdir -p android/app
-          printf '%s' "$FIREBASE_CONFIG" > android/app/google-services.json
-
-          python3 -m json.tool android/app/google-services.json > /dev/null
-          echo "Firebase configuration verified."
-
-      - name: Check Flutter environment
-        run: flutter doctor -v
+          }
 
       - name: Build Android APK
         env:
           BUILD_TYPE: ${{ inputs.build_type || 'release' }}
-        run: |
-          flutter build apk --"$BUILD_TYPE"
+        run: flutter build apk --"$BUILD_TYPE"
 
       - name: Verify APK
         env:
@@ -80,18 +68,17 @@ jobs:
           APK_PATH="build/app/outputs/flutter-apk/app-${BUILD_TYPE}.apk"
 
           if [ ! -f "$APK_PATH" ]; then
-            echo "ERROR: APK was not generated."
-            find build/app/outputs -type f -name "*.apk" || true
+            echo "ERROR: APK not generated."
+            find build -name "*.apk" || true
             exit 1
           fi
 
-          echo "APK generated successfully:"
           ls -lh "$APK_PATH"
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PIXORA-android-${{ inputs.build_type || 'release' }}-apk
+          name: PIXORA-${{ inputs.build_type || 'release' }}-APK
           path: build/app/outputs/flutter-apk/app-${{ inputs.build_type || 'release' }}.apk
           if-no-files-found: error
           retention-days: 30
