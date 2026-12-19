@@ -99,8 +99,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 child: Container(),
               ),
               SvgPicture.asset(
-                'assets/ic_instagram.svg',
-                color: primaryColor,
+                'assets/ic_pixora.svg',
                 height: 64,
               ),
               const SizedBox(

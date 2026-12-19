@@ -79,8 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Container(),
               ),
               SvgPicture.asset(
-                'assets/ic_instagram.svg',
-                color: primaryColor,
+                'assets/ic_pixora.svg',
                 height: 64,
               ),
               const SizedBox(

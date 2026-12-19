@@ -1,6 +1,6 @@
-# FireGram 
+# PIXORA
 
-FireGram is an Instagram clone built using the Flutter framework and Firebase backend services. It replicates some of the key features of Instagram, allowing users to share photos, follow other users, like and comment on posts, and more.
+PIXORA is a photo-sharing social app built using the Flutter framework and Firebase backend services, allowing users to share photos, follow other users, like and comment on posts, and more.
 
 ## Features
 
@@ -11,8 +11,9 @@ FireGram is an Instagram clone built using the Flutter framework and Firebase ba
 - Real-time updates with Firebase Firestore.
 - User profile customization.
 
-## Screenshots
-<img src="https://github.com/Naincy04/FireGram/blob/master/FireGram.png"> &nbsp; &nbsp;
+## Brand Identity
+<img src="assets/pixora_logo.jpg" alt="PIXORA Logo" width="480"> &nbsp; &nbsp;
+<img src="assets/pixora_icon.png" alt="PIXORA Icon" width="128">
 
 
 ## Getting Started
