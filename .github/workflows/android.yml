@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build PIXORA Android APK
 
 on:
   workflow_dispatch:
@@ -12,11 +12,14 @@ on:
           - release
           - debug
 
+permissions:
+  contents: read
+
 jobs:
   build-apk:
     name: Build PIXORA Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Checkout repository
@@ -25,67 +28,70 @@ jobs:
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter 3.19.6
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.19.6'
-          channel: 'stable'
+          channel: stable
           cache: true
 
-      - name: Set up Gradle 8.4
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.4'
-
-      - name: Configure Android SDK (API 34)
+      - name: Configure Android SDK
         run: |
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          if [ -x "$SDKMANAGER" ]; then
-            set +o pipefail
-            yes | "$SDKMANAGER" --licenses > /dev/null
-            "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
-          else
-            echo "Warning: sdkmanager not found at $SDKMANAGER; using preinstalled Android SDK."
-          fi
-
-      - name: Check Flutter environment
-        run: flutter doctor -v
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Ensure Android local.properties and Gradle wrapper
+      - name: Configure Firebase
+        env:
+          FIREBASE_CONFIG: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
         run: |
-          FLUTTER_SDK="${FLUTTER_ROOT:-$(dirname "$(dirname "$(which flutter)")")}"
-          cat <<EOF > android/local.properties
-          sdk.dir=${ANDROID_HOME}
-          flutter.sdk=${FLUTTER_SDK}
-          EOF
-
-          if [ ! -f android/gradlew ] || [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
-            TMP_DIR=$(mktemp -d)
-            touch "$TMP_DIR/settings.gradle"
-            gradle -p "$TMP_DIR" wrapper --gradle-version 8.4 --distribution-type all
-            mkdir -p android/gradle/wrapper
-            cp "$TMP_DIR/gradlew" android/gradlew
-            cp "$TMP_DIR/gradlew.bat" android/gradlew.bat
-            cp "$TMP_DIR/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar
-            rm -rf "$TMP_DIR"
+          if [ -z "$FIREBASE_CONFIG" ]; then
+            echo "ERROR: Missing FIREBASE_GOOGLE_SERVICES_JSON secret."
+            echo "Add the Firebase google-services.json content to GitHub Secrets."
+            exit 1
           fi
-          chmod +x android/gradlew
+
+          mkdir -p android/app
+          printf '%s' "$FIREBASE_CONFIG" > android/app/google-services.json
+
+          python3 -m json.tool android/app/google-services.json > /dev/null
+          echo "Firebase configuration verified."
+
+      - name: Check Flutter environment
+        run: flutter doctor -v
 
       - name: Build Android APK
         env:
           BUILD_TYPE: ${{ inputs.build_type || 'release' }}
-        run: flutter build apk --"$BUILD_TYPE"
+        run: |
+          flutter build apk --"$BUILD_TYPE"
+
+      - name: Verify APK
+        env:
+          BUILD_TYPE: ${{ inputs.build_type || 'release' }}
+        run: |
+          APK_PATH="build/app/outputs/flutter-apk/app-${BUILD_TYPE}.apk"
+
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: APK was not generated."
+            find build/app/outputs -type f -name "*.apk" || true
+            exit 1
+          fi
+
+          echo "APK generated successfully:"
+          ls -lh "$APK_PATH"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: PIXORA-android-${{ inputs.build_type || 'release' }}-apk
-          path: build/app/outputs/apk/${{ inputs.build_type || 'release' }}/app-${{ inputs.build_type || 'release' }}.apk
+          path: build/app/outputs/flutter-apk/app-${{ inputs.build_type || 'release' }}.apk
           if-no-files-found: error
           retention-days: 30
